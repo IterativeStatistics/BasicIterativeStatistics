@@ -28,8 +28,14 @@ class IterativeExtrema(AbstractIterativeStatistics):
             New data point.
         """
         data = np.asarray(data, dtype=np.float64)
-        self.state_min = np.minimum(data, self.state_min)
-        self.state = np.maximum(data, self.state)
+        # Older snapshots kept iteration at zero even after recording extrema.
+        if self.iteration == 0 and not (self.state_min.any() or self.state.any()):
+            self.state_min = np.broadcast_to(data, self.state.shape).copy()
+            self.state = self.state_min.copy()
+        else:
+            self.state_min = np.minimum(data, self.state_min)
+            self.state = np.maximum(data, self.state)
+        self.iteration += 1
 
     def get_min(self) -> NDArray[np.float64]:
         """Return current minimum values."""
