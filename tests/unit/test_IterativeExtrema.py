@@ -7,6 +7,41 @@ from iterative_stats.utils.logger import logger
 
 
 class TestAbstractIterativeStatistics(unittest.TestCase):
+    def test_one_sided_scalar_streams(self):
+        for sample in ([4.0, 3.0, 9.0], [-6.0, -1.0, -4.0]):
+            stats = IterativeExtrema()
+            for x in sample:
+                stats.increment(x)
+            np.testing.assert_array_equal(stats.get_min(), [min(sample)])
+            np.testing.assert_array_equal(stats.get_max(), [max(sample)])
+            self.assertEqual(stats.get_iteration(), len(sample))
+
+    def test_restore_after_first_observation(self):
+        stats = IterativeExtrema(dim=3)
+        data = np.array([4.0, -6.0, 0.0])
+        stats.increment(data)
+        data[:] = 100.0
+        restored = IterativeExtrema(dim=3, state=stats.save_state())
+        restored.increment(np.array([7.0, -8.0, 5.0]))
+        np.testing.assert_array_equal(restored.get_min(), [4.0, -8.0, 0.0])
+        np.testing.assert_array_equal(restored.get_max(), [7.0, -6.0, 5.0])
+        self.assertEqual(restored.get_iteration(), 2)
+
+    def test_restore_observed_zero(self):
+        stats = IterativeExtrema()
+        stats.increment(0.0)
+        restored = IterativeExtrema(state=stats.save_state())
+        restored.increment(3.0)
+        np.testing.assert_array_equal(restored.get_min(), [0.0])
+        self.assertEqual(restored.get_iteration(), 2)
+
+    def test_restore_legacy_extrema_with_zero_iterations(self):
+        state = {"iteration": 0, "state_min": np.array([-3.0]), "state": np.array([9.0])}
+        stats = IterativeExtrema(state=state)
+        stats.increment(2.0)
+        np.testing.assert_array_equal(stats.get_min(), [-3.0])
+        np.testing.assert_array_equal(stats.get_max(), [9.0])
+
     def test_increment(self):
         sample = np.array([10.0, 11.0, 12.0, 13.0, 16.0, -12.2])
         gt_min = np.min(sample)
